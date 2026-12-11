@@ -1,0 +1,57 @@
+name: Release
+
+# A tag starting with v (v0.1.0) builds the launcher on GitHub's own Windows
+# machines from the tagged source, runs its tests, and publishes the program
+# with its SHA-256 and a build attestation, so anyone can check that the
+# download was built from this source.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag is Cargo.toml's version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "The tag ${{ github.ref_name }} is not Cargo.toml's version ($v)." }
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: cargo test --release --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Name the program and write its SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          $name = "VIbe-Launcher-$env:VERSION-x64.exe"
+          Copy-Item target\release\VIbe-launcher-next.exe "dist\$name"
+          $hash = (Get-FileHash "dist\$name" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+
+      - name: Attest the build
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.exe
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = (Get-Content .github\release-notes.md -Raw).Replace('<version>', $env:VERSION)
+          Set-Content dist-notes.md $notes
+          gh release create "${{ github.ref_name }}" (Get-ChildItem dist).FullName --title "VIbe Launcher $env:VERSION (launcher only)" --notes-file dist-notes.md
