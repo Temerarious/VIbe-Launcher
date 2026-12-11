@@ -598,21 +598,41 @@ fn graphics_rows(ui: &mut egui::Ui, t: &Theme, o: &mut LaunchOptions) -> bool {
             &[(0u32, "The title's own"), (4000, "4000 MB"), (3500, "3500 MB"), (3000, "3000 MB"), (2500, "2500 MB"), (2000, "2000 MB")],
         )
     });
-    c |= option_row(ui, t, "Resolution scale (Experimental!)", "The scene's size as a share of the output's, in place of the DLSS mode's own.", |ui| {
-        ui.add_enabled_ui(!matches!(o.dlss, DlssMode::Off | DlssMode::Dlaa), |ui| {
-            let mut ch = false;
-            let mut own = o.scene_scale != 0;
-            if toggle(ui, &mut own, "").changed() {
-                o.scene_scale = if own { 67 } else { 0 };
-                ch = true;
-            }
-            if own {
-                ch |= ui.add(egui::Slider::new(&mut o.scene_scale, 35..=95).step_by(5.0).suffix(" %")).changed();
-            }
-            ch
-        })
-        .inner
-    });
+    // The scale is locked to the DLSS mode's own ratio: a larger scene than the
+    // mode takes is handed to DLSS as DLAA, and every upscaling fails.
+    let range = switches::scale_range(o.dlss);
+    if let Some(r) = &range
+        && o.scene_scale != 0
+        && !r.contains(&o.scene_scale)
+    {
+        o.scene_scale = o.scene_scale.clamp(*r.start(), *r.end());
+        c = true;
+    }
+    c |= option_row(
+        ui,
+        t,
+        "Resolution scale (Experimental!)",
+        "The scene's size as a share of the output's, at most the DLSS mode's own (Quality 66 %, Balanced 58 %, \
+         Performance 50 %): a larger scene is more than the mode's model takes.",
+        |ui| {
+            ui.add_enabled_ui(range.is_some(), |ui| {
+                let mut ch = false;
+                let mut own = o.scene_scale != 0;
+                if toggle(ui, &mut own, "").changed() {
+                    o.scene_scale = if own { range.as_ref().map_or(0, |r| *r.end()) } else { 0 };
+                    ch = true;
+                }
+                if own && let Some(r) = range.clone() {
+                    ch |= ui.add(egui::Slider::new(&mut o.scene_scale, r).step_by(1.0).suffix(" %")).changed();
+                    if let Some(([w, h], mode)) = switches::scale_outcome(o) {
+                        ui.label(egui::RichText::new(format!("{w} x {h}, DLSS {mode}")).color(t.weak));
+                    }
+                }
+                ch
+            })
+            .inner
+        },
+    );
     c
 }
 

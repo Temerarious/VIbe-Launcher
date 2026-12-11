@@ -165,53 +165,12 @@ pub const GROUPS: &[Group] = &[
         diag: false,
     },
     Group {
-        id: "heap-view-windows",
-        label: "Fit the heap views' windows (Experimental!)",
-        about: "VIbe_HEAP_VIEW_WINDOW_KB=64: the copies of title memory that views in the view heaps ask for end near the \
-                buffer each view reads, on a 64 KiB grid, instead of taking its whole 4 MiB. The textures the title places \
-                beside those buffers are then neither copied nor watched with them. Other asks keep the 4 MiB windows.",
-        vars: &[("VIbe_HEAP_VIEW_WINDOW_KB", "64")],
-        diag: false,
-    },
-    Group {
         id: "send-from-read",
         label: "Send window bytes straight from where they were read (Experimental!)",
         about: "VIbe_SEND_FROM_READ=1: the card copies the changed bytes of windows on the card tile by tile straight from \
                 the memory they were read into, instead of from a second copy in upload memory. Saves a copy on the CPU; \
                 the card then reads that memory over the bus.",
         vars: &[("VIbe_SEND_FROM_READ", "1")],
-        diag: false,
-    },
-    Group {
-        id: "guard-first",
-        label: "Ask about written title views on one thread before spreading refreshes over threads (Experimental!)",
-        about: "VIbe_GUARD_FIRST=1: before a flush's refreshes go to several threads, the guards of the title's view memory \
-                are asked on the submitting thread, one copy after another, so the threads do not queue on the guards' lock.",
-        vars: &[("VIbe_GUARD_FIRST", "1")],
-        diag: false,
-    },
-    Group {
-        id: "keep-read-states",
-        label: "Keep textures in the read state they are in (Experimental!)",
-        about: "VIbe_KEEP_READ_STATES=1: a texture that is only read is not moved between read states from draw to draw; a \
-                read its state does not allow moves it to both reads at once. Fewer waits on the card.",
-        vars: &[("VIbe_KEEP_READ_STATES", "1")],
-        diag: false,
-    },
-    Group {
-        id: "same-user-data",
-        label: "Send only changed draw constants (Experimental!)",
-        about: "VIbe_SAME_USER_DATA=1: a draw's root constants are not sent again when the list already holds the same words.",
-        vars: &[("VIbe_SAME_USER_DATA", "1")],
-        diag: false,
-    },
-    Group {
-        id: "shared-roots",
-        label: "Share root signatures between pipelines (Experimental!)",
-        about: "VIbe_SHARED_ROOTS=1: each shader stage's constants are rounded up to 8, 16, 32 or 64, so far more pipelines \
-                share one root signature and the card keeps its bindings when the pipeline changes. The first run with it \
-                makes the pipelines anew instead of loading them from the library.",
-        vars: &[("VIbe_SHARED_ROOTS", "1")],
         diag: false,
     },
     Group {
@@ -224,15 +183,6 @@ pub const GROUPS: &[Group] = &[
         diag: false,
     },
     Group {
-        id: "gpu-ro-skip",
-        label: "Leave read-only GPU memory out of shader writes (Experimental!)",
-        about: "VIbe_GPU_RO_SKIP=1: memory the title made read-only to the GPU (its ring of constants inside the 174 MB \
-                heap) is left out of what shaders are declared to write, so the constants the CPU writes there neither \
-                wait for those shaders nor are compared and fetched back after them. The bytes the card reads are the same.",
-        vars: &[("VIbe_GPU_RO_SKIP", "1")],
-        diag: false,
-    },
-    Group {
         id: "shader-fixed-barriers",
         label: "Two more exact clean-ups of translated shaders (Experimental!)",
         about: "VIbe_SHADER_OPT=447: besides the usual clean-ups, a read of a buffer a program cannot change is made once \
@@ -240,24 +190,6 @@ pub const GROUPS: &[Group] = &[
                 none), and of two barriers with nothing between them the one the other covers goes. The same values; \
                 every shader is translated anew the first time.",
         vars: &[("VIbe_SHADER_OPT", "447")],
-        diag: false,
-    },
-    Group {
-        id: "clamp-fits",
-        label: "Charge indirect records that all fit in one step (Experimental!)",
-        about: "VIbe_CLAMP_FITS=1: the clamp of indirect records charges a group of records that all fit in what is \
-                left of the list's budget in one step, without walking them one by one. The records come out the same.",
-        vars: &[("VIbe_CLAMP_FITS", "1")],
-        diag: false,
-    },
-    Group {
-        id: "inplace",
-        label: "Title buffers read where they lie (Experimental!)",
-        about: "VIbe_INPLACE=2: a title buffer's memory is opened as the card's own and the card reads and writes the \
-                title's bytes there, with no copy, no check for what changed and nothing copied back (the console's one \
-                memory). The big buffers kept in the card's memory stay as they are. The log line \"title memory in place\" \
-                says how many were placed and why the others were not.",
-        vars: &[("VIbe_INPLACE", "2")],
         diag: false,
     },
     Group {
@@ -442,18 +374,57 @@ pub fn output_width(o: &LaunchOptions) -> u32 {
     if o.console == Console::ModelX && o.picture == Picture::Output4k { 3840 } else { 2560 }
 }
 
+/// The largest scene a DLSS mode takes, as a share of the output: its own
+/// ratio. VIbe hands DLSS the smallest mode whose size holds the scene
+/// (`streamline::plan::pick_mode`), so a scene larger than the chosen mode's
+/// is run as a larger mode, and one larger than Quality's only DLAA holds,
+/// which takes the output's own size alone: every upscaling then fails (the
+/// black picture with the interface over it, run of 10 Dec 23:21, scale 0.95
+/// with Performance). None: DLSS off or DLAA, which take no scale.
+pub fn scale_limit(mode: DlssMode) -> Option<f32> {
+    match mode {
+        DlssMode::Off | DlssMode::Dlaa => None,
+        DlssMode::Quality => Some(2.0 / 3.0),
+        DlssMode::Balanced => Some(0.58),
+        DlssMode::Performance => Some(0.5),
+    }
+}
+
+/// The Resolution scale's slider: from 35 % to the DLSS mode's own ratio.
+pub fn scale_range(mode: DlssMode) -> Option<std::ops::RangeInclusive<u8>> {
+    scale_limit(mode).map(|most| 35..=(most * 100.0 + 1e-3).floor() as u8)
+}
+
 /// The Resolution scale as `VIbe_SCENE_SCALE` takes it: the nearest share
 /// that gives a scene width of a multiple of 128 pixels (other widths leave
-/// black tiles on the ground), within the layer's 0.34 to 0.99. None: the
-/// DLSS mode's own ratio (the scale is 0, or DLSS is off or DLAA).
+/// black tiles on the ground), within the layer's 0.34 and never past the
+/// DLSS mode's own ratio ([`scale_limit`]). None: the DLSS mode's own ratio
+/// (the scale is 0, or DLSS is off or DLAA).
 pub fn scene_scale(o: &LaunchOptions) -> Option<f32> {
-    if o.scene_scale == 0 || matches!(o.dlss, DlssMode::Off | DlssMode::Dlaa) {
+    if o.scene_scale == 0 {
         return None;
     }
+    let limit = scale_limit(o.dlss)?;
     let out = output_width(o) as f32;
     let width = (f32::from(o.scene_scale) / 100.0 * out / 128.0).round() * 128.0;
-    let (least, most) = ((0.34 * out / 128.0).ceil() * 128.0, (0.99 * out / 128.0).floor() * 128.0);
+    let (least, most) = ((0.34 * out / 128.0).ceil() * 128.0, (limit.min(0.99) * out / 128.0 + 1e-3).floor() * 128.0);
     Some(width.clamp(least, most) / out)
+}
+
+/// What a scene scale gives: the scene's size, and the DLSS mode VIbe runs
+/// it with (the smallest whose own size holds it).
+pub fn scale_outcome(o: &LaunchOptions) -> Option<([u32; 2], &'static str)> {
+    let scale = scene_scale(o)?;
+    let out = output_width(o);
+    let size = [(out as f32 * scale).round() as u32, (out as f32 * scale * 9.0 / 16.0) as u32];
+    let mode = if scale <= 0.5 + 1e-4 {
+        "Performance"
+    } else if scale <= 0.58 + 1e-4 {
+        "Balanced"
+    } else {
+        "Quality"
+    };
+    Some((size, mode))
 }
 
 /// The switches the run options set, as `VIbe play` sets them for the same
@@ -689,12 +660,36 @@ mod tests {
         assert_eq!(get(&from_options(&o, None), "VIbe_SCENE_SCALE"), None);
         o.dlss = DlssMode::Dlaa;
         assert_eq!(get(&from_options(&o, Some(dir)), "VIbe_SCENE_SCALE"), None);
-        // The ends stay inside what the layer takes.
+        // The ends stay inside what the layer takes, and never past the mode's own ratio.
         o.dlss = DlssMode::Quality;
         o.scene_scale = 100;
-        assert_eq!(scene_scale(&o), Some(2432.0 / 2560.0));
+        assert_eq!(scene_scale(&o), Some(1664.0 / 2560.0));
         o.scene_scale = 10;
         assert_eq!(scene_scale(&o), Some(896.0 / 2560.0));
+    }
+
+    #[test]
+    fn the_scale_is_locked_to_the_dlss_modes_own_ratio() {
+        let mut o = LaunchOptions { scene_scale: 95, ..Default::default() };
+        // The run of 10 Dec 23:21: 95 % with Performance is now Performance's own 1280.
+        for (mode, width, range_end, runs_as) in [
+            (DlssMode::Quality, 1664.0, 66, "Quality"),
+            (DlssMode::Balanced, 1408.0, 58, "Balanced"),
+            (DlssMode::Performance, 1280.0, 50, "Performance"),
+        ] {
+            o.dlss = mode;
+            assert_eq!(scene_scale(&o), Some(width / 2560.0), "{mode:?}");
+            assert_eq!(scale_range(mode).map(|r| *r.end()), Some(range_end), "{mode:?}");
+            let (size, name) = scale_outcome(&o).unwrap();
+            assert_eq!((size[0], name), (width as u32, runs_as), "{mode:?}");
+            // Never larger than the mode's own size, so DLSS never gets DLAA's.
+            assert!(f64::from(size[0]) <= 2560.0 * f64::from(scale_limit(mode).unwrap()), "{mode:?}");
+        }
+        assert_eq!(scale_outcome(&LaunchOptions { scene_scale: 50, dlss: DlssMode::Quality, ..Default::default() }).map(|x| x.1), Some("Performance"));
+        for mode in [DlssMode::Off, DlssMode::Dlaa] {
+            o.dlss = mode;
+            assert_eq!((scene_scale(&o), scale_range(mode)), (None, None));
+        }
     }
 
     use crate::settings::{Base, LaunchOptions, Picture};
