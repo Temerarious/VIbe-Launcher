@@ -204,6 +204,26 @@ pub const GROUPS: &[Group] = &[
         diag: false,
     },
     Group {
+        id: "settings-probe",
+        label: "Find the title's graphics settings in memory (Experimental!)",
+        about: "VIbe_SETTINGS_PROBE=1: at 20 s, 1, 2, 4 and 8 minutes the log lists what changed in the title's table of \
+                settings (async compute, output adapter and monitor, ray-traced shadows, the quality settings...) and \
+                where their ids lie in its memory, so their values can be found. Reading only; each look takes a few \
+                seconds of one core at the lowest priority, so frame times dip at those moments. To set a value for a \
+                test, add a line VIbe_TITLE_POKE=... (title_settings.rs in VIbe-loader says how).",
+        vars: &[("VIbe_SETTINGS_PROBE", "1")],
+        diag: false,
+    },
+    Group {
+        id: "swap-buffers-3",
+        label: "Three swap chain buffers (Experimental!)",
+        about: "VIbe_SWAP_BUFFERS=3: the window's swap chain gets three buffers instead of two, the PC side of the \
+                title's triple buffering. A frame can be queued while another waits to be shown; the timeline's \
+                \"the host's Present\" span says whether presenting held a frame up.",
+        vars: &[("VIbe_SWAP_BUFFERS", "3")],
+        diag: false,
+    },
+    Group {
         id: "record-frame",
         label: "Record one frame for replay with F9",
         about: "VIbe_RECORD=1: in the game, F9 records the next whole frame's work for the card into the data folder's \

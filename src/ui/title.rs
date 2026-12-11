@@ -1,6 +1,6 @@
 //! A title's options, laid out as a game's options menu: the build it starts
 //! with first (VIbe, or a build added in the Build Manager), then tabs for
-//! Graphics, Test Options, Keybinds and Details. VIbe's options are its run
+//! Graphics, Build Options, Keybinds and Details. VIbe's options are its run
 //! options; an outside build's are read from its own files
 //! (`crate::buildopts`).
 
@@ -185,7 +185,7 @@ impl App {
         heading(
             ui,
             t,
-            if graphics { "Graphics" } else { "Test Options" },
+            if graphics { "Graphics" } else { "Build Options" },
             &format!("{}'s own options, read from its files: its program's play --help and the switches its source reads.", project.name),
         );
         let reading = self.help_reads.iter().any(|(b, _)| b == id);

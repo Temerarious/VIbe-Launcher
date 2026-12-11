@@ -335,7 +335,7 @@ const GUIDES: &[(&str, &[&str])] = &[
         &[
             "Get the package from its own release page and unzip it.",
             "Copy version.dll, dlssg_sm86.ini and the dlssg_sm86 folder into nvidia-sdk\\DLSSG in the VIbe source folder.",
-            "For INT8 upscaling, tick \"DLSS upscaling on INT8 kernels\" in a title's Test Options; the launcher writes the package's settings before each run.",
+            "For INT8 upscaling, tick \"DLSS upscaling on INT8 kernels\" in a title's Build Options; the launcher writes the package's settings before each run.",
             "F7 in play switches between INT8 and NVIDIA's own upscaling to compare.",
         ],
     ),

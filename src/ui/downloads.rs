@@ -249,7 +249,7 @@ impl App {
             &mut |ui| {
                 if !have_dlssg {
                     ui.label(egui::RichText::new(format!(
-                        "1. Get the package from its own release page.  2. Unzip it.  3. Copy version.dll, dlssg_sm86.ini and the dlssg_sm86 folder into {}.  4. Tick \"DLSS upscaling on INT8 kernels\" in a title's Test Options.",
+                        "1. Get the package from its own release page.  2. Unzip it.  3. Copy version.dll, dlssg_sm86.ini and the dlssg_sm86 folder into {}.  4. Tick \"DLSS upscaling on INT8 kernels\" in a title's Build Options.",
                         dlssg.as_ref().map_or("nvidia-sdk\\DLSSG in the VIbe folder".into(), |d| d.display().to_string())
                     )).color(t.text));
                 }

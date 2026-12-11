@@ -3,7 +3,7 @@
 //! `  -s, --name <VALUE>  what it does [default: x] [possible values: a, b]`),
 //! and the switches its source reads from the environment (`var("NAME")`,
 //! `var_os("NAME")`). Nothing is guessed beyond what those files say; an
-//! option's place (Graphics or Test Options) goes by the words in its name
+//! option's place (Graphics or Build Options) goes by the words in its name
 //! and description.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,7 +20,7 @@ pub struct Opt {
     /// Its possible values, when listed.
     pub values: Vec<String>,
     pub default: String,
-    /// Shown under Graphics rather than Test Options.
+    /// Shown under Graphics rather than Build Options.
     pub graphics: bool,
     /// A switch read from the environment, not a command-line option.
     pub env: bool,

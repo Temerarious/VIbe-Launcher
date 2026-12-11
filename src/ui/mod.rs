@@ -93,7 +93,7 @@ impl TitleTab {
     fn label(self) -> &'static str {
         match self {
             TitleTab::Graphics => "Graphics",
-            TitleTab::Test => "Test Options",
+            TitleTab::Test => "Build Options",
             TitleTab::Keybinds => "Keybinds",
             TitleTab::Mods => "Mods",
             TitleTab::Details => "Details",
